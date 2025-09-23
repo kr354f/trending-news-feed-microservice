@@ -1,0 +1,302 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trending-tweets
+  labels:
+    app: trending-tweets
+    version: v1
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: trending-tweets
+  template:
+    metadata:
+      labels:
+        app: trending-tweets
+        version: v1
+    spec:
+      containers:
+      - name: trending-tweets
+        image: yourregistry/trending-tweets:latest
+        ports:
+        - containerPort: 8000
+          name: http
+          protocol: TCP
+        env:
+        - name: TWITTER_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: twitter-secrets
+              key: api_key
+        - name: TWITTER_API_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: twitter-secrets
+              key: api_secret
+        - name: TWITTER_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: twitter-secrets
+              key: access_token
+        - name: TWITTER_ACCESS_TOKEN_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: twitter-secrets
+              key: access_token_secret
+        - name: TWITTER_BEARER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: twitter-secrets
+              key: bearer_token
+        - name: REDIS_URL
+          value: "redis://redis:6379/0"
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-secrets
+              key: api_key
+              optional: true
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: trending-tweets-config
+              key: log_level
+        - name: ENVIRONMENT
+          value: "production"
+        - name: CACHE_EXPIRE_SECONDS
+          valueFrom:
+            configMapKeyRef:
+              name: trending-tweets-config
+              key: cache_expire_seconds
+        - name: TRENDING_CACHE_EXPIRE
+          valueFrom:
+            configMapKeyRef:
+              name: trending-tweets-config
+              key: trending_cache_expire
+        - name: SEARCH_CACHE_EXPIRE
+          valueFrom:
+            configMapKeyRef:
+              name: trending-tweets-config
+              key: search_cache_expire
+        - name: TELECOM_BOOST_MULTIPLIER
+          valueFrom:
+            configMapKeyRef:
+              name: trending-tweets-config
+              key: telecom_boost_multiplier
+        - name: ENABLE_METRICS
+          value: "true"
+        - name: ENABLE_BACKGROUND_CACHE_WARMING
+          value: "true"
+        - name: MAX_RETRIES
+          value: "3"
+        - name: API_RATE_LIMIT_PER_MINUTE
+          value: "60"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 3
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: false
+      securityContext:
+        fsGroup: 1000
+      restartPolicy: Always
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trending-tweets
+  labels:
+    app: trending-tweets
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: trending-tweets
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+          name: redis
+          protocol: TCP
+        args:
+        - redis-server
+        - --appendonly
+        - "yes"
+        - --maxmemory
+        - "256mb"
+        - --maxmemory-policy
+        - "allkeys-lru"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+      volumes:
+      - name: redis-data
+        persistentVolumeClaim:
+          claimName: redis-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  ports:
+  - port: 6379
+    targetPort: 6379
+    protocol: TCP
+    name: redis
+  selector:
+    app: redis
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-pvc
+  labels:
+    app: redis
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trending-tweets-config
+data:
+  log_level: "INFO"
+  cache_expire_seconds: "300"
+  trending_cache_expire: "600"
+  search_cache_expire: "180"
+  telecom_boost_multiplier: "1.5"
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: trending-tweets-ingress
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+  - hosts:
+    - api.yourcompany.com
+    secretName: trending-tweets-tls
+  rules:
+  - host: api.yourcompany.com
+    http:
+      paths:
+      - path: /tweets
+        pathType: Prefix
+        backend:
+          service:
+            name: trending-tweets
+            port:
+              number: 80
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: trending-tweets-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: trending-tweets
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

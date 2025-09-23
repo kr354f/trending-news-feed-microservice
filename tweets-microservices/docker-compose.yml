@@ -1,0 +1,129 @@
+version: '3.8'
+
+services:
+  # Main application service
+  trending-tweets:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: trending-tweets-app
+    ports:
+      - "8000:8000"
+    environment:
+      - TWITTER_API_KEY=${TWITTER_API_KEY}
+      - TWITTER_API_SECRET=${TWITTER_API_SECRET}
+      - TWITTER_ACCESS_TOKEN=${TWITTER_ACCESS_TOKEN}
+      - TWITTER_ACCESS_TOKEN_SECRET=${TWITTER_ACCESS_TOKEN_SECRET}
+      - TWITTER_BEARER_TOKEN=${TWITTER_BEARER_TOKEN}
+      - REDIS_URL=redis://redis:6379/0
+      - API_KEY=${API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - CACHE_EXPIRE_SECONDS=${CACHE_EXPIRE_SECONDS:-300}
+      - TRENDING_CACHE_EXPIRE=${TRENDING_CACHE_EXPIRE:-600}
+      - SEARCH_CACHE_EXPIRE=${SEARCH_CACHE_EXPIRE:-180}
+      - TELECOM_BOOST_MULTIPLIER=${TELECOM_BOOST_MULTIPLIER:-1.5}
+      - ENABLE_METRICS=${ENABLE_METRICS:-true}
+      - ENABLE_BACKGROUND_CACHE_WARMING=${ENABLE_BACKGROUND_CACHE_WARMING:-true}
+      - MAX_RETRIES=${MAX_RETRIES:-3}
+      - API_RATE_LIMIT_PER_MINUTE=${API_RATE_LIMIT_PER_MINUTE:-60}
+    depends_on:
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - tweets-network
+
+  # Redis cache service
+  redis:
+    image: redis:7-alpine
+    container_name: trending-tweets-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - tweets-network
+
+  # Redis Commander (Redis GUI) - Development only
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: trending-tweets-redis-gui
+    ports:
+      - "8081:8081"
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+      - HTTP_USER=${REDIS_GUI_USER:-admin}
+      - HTTP_PASSWORD=${REDIS_GUI_PASSWORD:-admin}
+    depends_on:
+      - redis
+    restart: unless-stopped
+    profiles:
+      - development
+    networks:
+      - tweets-network
+
+  # Prometheus monitoring (Optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: trending-tweets-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    networks:
+      - tweets-network
+
+  # Grafana dashboards (Optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: trending-tweets-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./deployment/grafana:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    networks:
+      - tweets-network
+
+volumes:
+  redis_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  tweets-network:
+    driver: bridge
