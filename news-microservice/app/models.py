@@ -1,6 +1,6 @@
 """Pydantic models for news microservice."""
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from enum import Enum
 
@@ -43,7 +43,8 @@ class MetaResponse(BaseModel):
 
 class TrendingArticlesResponse(BaseModel):
     articles: List[Article]
-    generated_at: datetime = Field(default_factory=datetime.utcnow)
+    # Use timezone-aware UTC timestamp (utcnow deprecated in newer Python versions)
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     cache_status: str
 
 class HealthResponse(BaseModel):
@@ -62,5 +63,6 @@ class ErrorResponse(BaseModel):
     error: str
     message: str
     correlation_id: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    # Timezone-aware UTC timestamp
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     details: Optional[Dict[str, Any]] = None
