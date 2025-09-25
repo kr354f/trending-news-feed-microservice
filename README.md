@@ -8,6 +8,8 @@ FastAPI • Pydantic v2 • Async in‑memory cache • Optional external aggreg
 
 </div>
 
+> Detailed REST API reference now available at `news-microservice/docs/API.md` (human-friendly) plus live Swagger at `/docs` when the service is running.
+
 ## ✨ What is this?
 A self‑contained microservice that generates a realistic mock dataset of news articles (categories, regions, sources) and exposes:
 * REST API (`/api/v1/...`)
