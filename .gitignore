@@ -1,0 +1,73 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+# Virtual environments
+.env
+.venv
+venv/
+env/
+ENV/
+
+# Packaging / build
+build/
+dist/
+.eggs/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# PyInstaller
+*.spec
+
+# Unit test / coverage
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.cache/
+pytestdebug.log
+
+# Type check / analysis
+.mypy_cache/
+.pytype/
+.dmypy.json
+.pyre/
+
+# Logs & temp
+*.log
+logs/
+/tmp/
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.code-workspace
+
+# Docker / runtime
+*.pid
+# If you generate local override compose files
+/docker-compose.override.yml
+
+# Node / frontend (if expanded later)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Environment & secrets
+*.env
+.env.*
+!example.env
+
+# Cache/data artifacts
+*.sqlite3
+
+# Misc
+*.swp
+*.swo

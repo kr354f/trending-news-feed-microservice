@@ -1,0 +1,13 @@
+async function fetchJSON(url){ const r = await fetch(url); if(!r.ok) throw new Error('Request failed'); return r.json(); }
+
+const state = { categories: [], regions: [], articles: [], filtered: [] };
+
+function renderArticles(){ const container = document.getElementById('articles'); container.innerHTML=''; if(!state.filtered.length){ container.innerHTML='<p>No articles match.</p>'; return;} state.filtered.forEach(a=>{ const div=document.createElement('article'); div.className='card'; div.innerHTML=`<h3>${a.title}</h3><p class='meta'>${a.source} • ${a.category} • ${a.region}</p><p>${a.summary}</p><small>Score: ${a.trending_score.toFixed(2)} | Published: ${new Date(a.published_at).toLocaleString()}</small>`; container.appendChild(div); }); }
+
+function applyFilters(){ const cat=document.getElementById('categoryFilter').value; const reg=document.getElementById('regionFilter').value; const q=document.getElementById('searchInput').value.toLowerCase(); state.filtered = state.articles.filter(a => (cat==='All'||a.category===cat) && (reg==='All'||a.region===reg) && (!q || a.title.toLowerCase().includes(q) || a.summary.toLowerCase().includes(q))); renderArticles(); renderStats(); }
+
+function renderStats(){ const s=document.getElementById('stats'); const total=state.articles.length; const shown=state.filtered.length; const avgScore=(state.filtered.reduce((acc,a)=>acc+a.trending_score,0)/Math.max(shown,1)).toFixed(2); s.innerHTML=`<strong>${shown}</strong> of <strong>${total}</strong> articles • Avg Score: ${avgScore}`; }
+
+async function init(){ try { const meta= await fetchJSON('/api/v1/news/meta'); state.categories=meta.categories; state.regions=meta.regions; const catSel=document.getElementById('categoryFilter'); const regSel=document.getElementById('regionFilter'); catSel.innerHTML='<option>All</option>'+state.categories.map(c=>`<option>${c}</option>`).join(''); regSel.innerHTML='<option>All</option>'+state.regions.map(r=>`<option>${r}</option>`).join(''); const list= await fetchJSON('/api/v1/news?limit=50'); state.articles=list.articles; state.filtered=state.articles.slice(); applyFilters(); document.getElementById('categoryFilter').addEventListener('change',applyFilters); document.getElementById('regionFilter').addEventListener('change',applyFilters); document.getElementById('searchInput').addEventListener('input',applyFilters); document.getElementById('refreshBtn').addEventListener('click', async ()=>{ await fetchJSON('/api/v1/news/refresh'); const updated= await fetchJSON('/api/v1/news?limit=50'); state.articles=updated.articles; applyFilters(); }); } catch(e){ console.error(e); } }
+
+init();

@@ -1,93 +1,148 @@
+<div align="center">
+
 # Trending News Feed Microservice
 
+Mock, deterministic, dependency‑optional (offline by default) news & trending feed API + minimal web UI.
 
+FastAPI • Pydantic v2 • Async in‑memory cache • Optional external aggregation • Docker • Pytest
 
-## Getting started
+</div>
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## ✨ What is this?
+A self‑contained microservice that generates a realistic mock dataset of news articles (categories, regions, sources) and exposes:
+* REST API (`/api/v1/...`)
+* Deterministic dataset & trending ranking
+* Search, filter, metadata, refresh endpoints
+* In‑memory async TTL cache with stats
+* Background auto‑refresh (optional)
+* Optional external sources aggregation (`/news/trending?external=true`) – graceful fallback if disabled
+* Simple vanilla JS web UI (`/web`)
+* Health + metrics endpoints (demo observability)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+No external APIs or keys required — ideal for sandboxes, workshops, Killercoda, or interview demos. Enable external providers only when you set API keys.
 
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
-
+## 🗂 Project Layout
 ```
-cd existing_repo
-git remote add origin https://bhgitlab.ext.net.nokia.com/k17r/trending-news-feed-microservice.git
-git branch -M main
-git push -uf origin main
+news-microservice/
+	app/
+		api/routes.py        # All REST endpoints
+		services/
+			news_service.py    # Dataset + trending logic
+			cache_service.py   # Async TTL cache
+		config.py            # Settings (env driven)
+		models.py            # Pydantic models / schemas
+		main.py              # App factory, lifespan, static web
+		web/                 # index.html, app.js, styles.css
+	tests/                 # Pytest: service + API tests
+	requirements.txt
+	Dockerfile
+	docker-compose.yml
 ```
 
-## Integrate with your tools
+## 🚀 Quick Start (Local)
+```bash
+python -m venv .venv && source .venv/bin/activate  # (PowerShell: .venv\Scripts\Activate.ps1)
+pip install -r news-microservice/requirements.txt
+uvicorn app.main:app --app-dir news-microservice --port 8080 --reload
+```
+Open: http://localhost:8080/web  (UI)  |  http://localhost:8080/docs (Swagger)
 
-- [ ] [Set up project integrations](https://bhgitlab.ext.net.nokia.com/k17r/trending-news-feed-microservice/-/settings/integrations)
+## 🧪 Run Tests
+```bash
+cd news-microservice
+pytest -q
+```
 
-## Collaborate with your team
+## 🧩 API Endpoints (Base: `/api/v1`)
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | /news | List articles (filters: category, region, source, limit, offset) |
+| GET | /news/trending | Top trending articles (score & recency) |
+| GET | /news/{article_id} | Single article detail |
+| GET | /news/search | Text search (title + summary) |
+| GET | /news/categories | List category names |
+| GET | /news/regions | List regions |
+| GET | /news/sources | List sources |
+| GET | /news/meta | Bundled metadata summary |
+| POST | /news/refresh | Regenerate dataset immediately |
+| GET | /health | Liveness + dataset stats |
+| GET | /metrics | Cache + request metrics (demo) |
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+Swagger/OpenAPI: `/docs` — ReDoc: `/redoc`.
 
-## Test and Deploy
+## 🛠 Environment Variables
+| Variable | Default | Description |
+|----------|---------|-------------|
+| API_TITLE | Trending News Feed Microservice | API metadata title |
+| API_VERSION | 1.0.0 | API version string |
+| API_PREFIX | /api/v1 | Base path prefix |
+| ENVIRONMENT | development | Mode flag (affects logging) |
+| LOG_LEVEL | INFO | Logging verbosity |
+| PORT | 8080 | Bind port |
+| NEWS_DATASET_SIZE | 120 | Number of articles generated per refresh |
+| NEWS_REFRESH_INTERVAL_SECONDS | 300 | Background auto-refresh period |
+| CACHE_TTL_SECONDS | 120 | Default cache expiry (seconds) |
+| NEWS_SEED | 42 | Deterministic RNG seed |
+| ENABLE_BG_REFRESH | true | Toggle background refresh task |
+| ENABLE_EXTERNAL_SOURCES | false | Enable external aggregation layer |
+| NEWSAPI_KEY | - | NewsAPI key (optional) |
+| GUARDIAN_API_KEY | - | Placeholder for future provider |
+| EXTERNAL_REQUEST_TIMEOUT | 5 | Timeout (seconds) for provider calls |
+| EXTERNAL_MAX_ARTICLES | 30 | Max articles fetched per aggregation cycle |
 
-Use the built-in continuous integration in GitLab.
+## 🌐 External Aggregation (Optional)
+Passing `external=true` to `/api/v1/news/trending` merges in external provider articles (currently NewsAPI) when `ENABLE_EXTERNAL_SOURCES=true` and a valid `NEWSAPI_KEY` is present. If disabled or any error occurs, the service silently falls back to internal mock data — keeping demos deterministic.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Future providers (Guardian, etc.) can be added via new classes in `app/services/external_providers.py`.
 
-***
+## 🧮 Caching Strategy
+Lightweight async in‑memory TTL cache (no Redis) with per‑key expiry and stats: hits, misses, sets, evictions. Suitable for demos; swap with Redis easily if needed.
 
-# Editing this README
+## 🧠 Trending Score (Simplified)
+Combines recency decay + keyword variety. Recomputed on dataset generation; endpoint returns top N (default 10). Deterministic under fixed seed for reproducible labs.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## 🐳 Docker Usage
+```bash
+cd news-microservice
+docker build -t trending-news .
+docker run -p 8080:8080 trending-news
+```
+Compose (single service example):
+```bash
+docker compose up --build
+```
 
-## Suggestions for a good README
+## 🔄 Background Refresh
+If `ENABLE_BG_REFRESH=true`, a lifespan task regenerates the dataset every `NEWS_REFRESH_INTERVAL_SECONDS`. Manual trigger: `POST /api/v1/news/refresh`.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## 🩺 Health & Metrics
+* `/api/v1/health` – dataset size, uptime marker
+* `/api/v1/metrics` – cache stats + request counters (in‑process, reset on restart)
 
-## Name
-Choose a self-explaining name for your project.
+## 🌐 Web UI
+Served at `/web` (static). Uses fetch APIs; no build step or framework. Great for quick live demos.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## 🔍 Testing Focus
+Tests cover:
+* Deterministic dataset + ordering of trending
+* Core endpoint success paths (list, refresh, trending)
+Extend easily with error cases (invalid IDs, filters) if needed.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## 🪜 Extending Ideas
+* Replace in‑memory cache with Redis or Redis JSON
+* Add pagination metadata (total count)
+* Add auth / API keys / rate limiting stub
+* Export Prometheus metrics
+* CI workflow (GitHub Actions) + pre‑commit hooks
+* Switch to timezone‑aware datetimes (`datetime.now(UTC)`) to silence warnings
+* Add more external providers + weighting logic
+* Provide OpenAPI client generation examples
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## ⚖ License
+MIT
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## ✅ Status
+Stable demo baseline. No external dependencies. Safe for sandbox environments.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+---
+Feel free to open issues / extend. Designed to be read & understood in minutes. If using externally aggregated data, remember results become non‑deterministic.

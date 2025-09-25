@@ -1,0 +1,11 @@
+version: '3.8'
+services:
+  news:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - LOG_LEVEL=INFO
+      - NEWS_DATASET_SIZE=120
+      - NEWS_REFRESH_INTERVAL_SECONDS=300
+    restart: unless-stopped

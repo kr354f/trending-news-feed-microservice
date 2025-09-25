@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Trending News Feed</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Trending News Feed</h1>
+      <p class="tagline">Demo microservice (mock data) - filter by category & region</p>
+      <div class="filters">
+        <select id="categoryFilter"></select>
+        <select id="regionFilter"></select>
+        <input id="searchInput" type="text" placeholder="Search articles..." />
+        <button id="refreshBtn">Refresh</button>
+      </div>
+    </header>
+    <main>
+      <section id="stats" class="stats"></section>
+      <section id="articles" class="articles"></section>
+    </main>
+    <footer>
+      <p>Mock data generated for demonstration. No external API calls.</p>
+    </footer>
+  </div>
+  <script src="/web/app.js"></script>
+</body>
+</html>
